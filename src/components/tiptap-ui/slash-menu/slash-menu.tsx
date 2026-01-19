@@ -1,0 +1,167 @@
+import { useEffect, useRef, useState } from "react"
+import { Editor } from "@tiptap/react"
+import { useMenuNavigation } from "@/hooks/use-menu-navigation"
+
+export interface SlashCommandItem {
+  title: string
+  description: string
+  icon?: React.ReactNode
+  command: (editor: Editor) => void
+  keywords?: string[]
+}
+
+const defaultCommands: SlashCommandItem[] = [
+  {
+    title: "Heading 1",
+    description: "Big section heading",
+    command: (editor) => {
+      editor.chain().focus().toggleHeading({ level: 1 }).run()
+    },
+    keywords: ["h1", "heading", "title"],
+  },
+  {
+    title: "Heading 2",
+    description: "Medium section heading",
+    command: (editor) => {
+      editor.chain().focus().toggleHeading({ level: 2 }).run()
+    },
+    keywords: ["h2", "heading", "subtitle"],
+  },
+  {
+    title: "Heading 3",
+    description: "Small section heading",
+    command: (editor) => {
+      editor.chain().focus().toggleHeading({ level: 3 }).run()
+    },
+    keywords: ["h3", "heading"],
+  },
+  {
+    title: "Bullet List",
+    description: "Create a bulleted list",
+    command: (editor) => {
+      editor.chain().focus().toggleBulletList().run()
+    },
+    keywords: ["ul", "bullet", "list"],
+  },
+  {
+    title: "Numbered List",
+    description: "Create a numbered list",
+    command: (editor) => {
+      editor.chain().focus().toggleOrderedList().run()
+    },
+    keywords: ["ol", "numbered", "list"],
+  },
+  {
+    title: "Task List",
+    description: "Create a task list",
+    command: (editor) => {
+      editor.chain().focus().toggleTaskList().run()
+    },
+    keywords: ["todo", "task", "checkbox"],
+  },
+  {
+    title: "Quote",
+    description: "Create a quote block",
+    command: (editor) => {
+      editor.chain().focus().toggleBlockquote().run()
+    },
+    keywords: ["quote", "blockquote"],
+  },
+  {
+    title: "Code Block",
+    description: "Create a code block",
+    command: (editor) => {
+      editor.chain().focus().toggleCodeBlock().run()
+    },
+    keywords: ["code", "pre"],
+  },
+  {
+    title: "Divider",
+    description: "Insert a horizontal divider",
+    command: (editor) => {
+      editor.chain().focus().setHorizontalRule().run()
+    },
+    keywords: ["hr", "divider", "line"],
+  },
+]
+
+interface SlashMenuProps {
+  editor: Editor | null
+  query: string
+  onSelect: (command: SlashCommandItem) => void
+}
+
+export function SlashMenu({ editor, query, onSelect }: SlashMenuProps) {
+  const [filteredCommands, setFilteredCommands] = useState(defaultCommands)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!query) {
+      setFilteredCommands(defaultCommands)
+      return
+    }
+
+    const lowerQuery = query.toLowerCase()
+    const filtered = defaultCommands.filter((cmd) => {
+      const titleMatch = cmd.title.toLowerCase().includes(lowerQuery)
+      const descMatch = cmd.description.toLowerCase().includes(lowerQuery)
+      const keywordMatch = cmd.keywords?.some((kw) =>
+        kw.toLowerCase().includes(lowerQuery)
+      )
+      return titleMatch || descMatch || keywordMatch
+    })
+
+    setFilteredCommands(filtered.length > 0 ? filtered : defaultCommands)
+  }, [query])
+
+  const { selectedIndex, setSelectedIndex } = useMenuNavigation({
+    items: filteredCommands,
+    onSelect: (item) => {
+      onSelect(item)
+    },
+  })
+
+  if (!editor) return null
+
+  return (
+    <div
+      ref={menuRef}
+      className="slash-menu"
+      style={{
+        position: "relative",
+        zIndex: 1000,
+        backgroundColor: "white",
+        border: "1px solid #e0e0e0",
+        borderRadius: "8px",
+        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
+        padding: "4px",
+        minWidth: "280px",
+        maxHeight: "300px",
+        overflowY: "auto",
+      }}
+    >
+      {filteredCommands.map((command, index) => (
+        <div
+          key={command.title}
+          className={`slash-menu-item ${index === selectedIndex ? "selected" : ""}`}
+          onClick={() => onSelect(command)}
+          onMouseEnter={() => setSelectedIndex(index)}
+          style={{
+            padding: "8px 12px",
+            cursor: "pointer",
+            borderRadius: "4px",
+            backgroundColor: index === selectedIndex ? "#f0f0f0" : "transparent",
+            display: "flex",
+            flexDirection: "column",
+            gap: "4px",
+          }}
+        >
+          <div style={{ fontWeight: 500, fontSize: "14px" }}>{command.title}</div>
+          <div style={{ fontSize: "12px", color: "#666" }}>
+            {command.description}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
