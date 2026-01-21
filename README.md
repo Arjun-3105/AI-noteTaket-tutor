@@ -9,6 +9,15 @@ AI Tutor is a Vite + React + TypeScript app that ships a **Tiptap-based block ed
 - Node.js (recommended: latest LTS)
 - npm (ships with Node)
 
+### Configure the tutor (optional)
+
+This app includes a small local API server (`server/index.js`) that powers the tutor panel.
+
+- If you want to run without an API key: copy `env.example` to `.env` and keep `AI_TUTOR_MOCK=1`
+- If you want real AI via OpenRouter: set `OPENROUTER_API_KEY` (recommended). The server defaults to OpenRouter + model `meta-llama/llama-3.3-70b-instruct:free`.
+  - Optional: `OPENROUTER_SITE_URL`, `OPENROUTER_APP_NAME`
+  - Optional overrides: `OPENAI_MODEL`, `OPENAI_BASE_URL`
+
 ### Install
 
 ```bash
@@ -22,7 +31,7 @@ npm install
 npm run dev
 ```
 
-Vite will print the local URL (typically `http://localhost:5173`).
+This starts **both** the API server and the Vite client. Vite will print the local URL (typically `http://localhost:5173`).
 
 ### Build / preview
 

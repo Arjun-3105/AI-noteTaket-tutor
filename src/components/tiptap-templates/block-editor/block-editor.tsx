@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { EditorContent, EditorContext, useEditor } from "@tiptap/react"
 import type { Editor } from "@tiptap/react"
+import type { JSONContent } from "@tiptap/core"
 
 // --- Tiptap Core Extensions ---
 import { StarterKit } from "@tiptap/starter-kit"
@@ -36,7 +37,19 @@ import "./block-editor.scss"
 // --- Lib ---
 import { handleImageUpload, MAX_FILE_SIZE } from "@/lib/tiptap-utils"
 
-export function BlockEditor() {
+export type BlockEditorProps = {
+  initialContent?: JSONContent
+  onEditorReady?: (editor: Editor) => void
+  onNoteTextChange?: (text: string) => void
+  onNoteJsonChange?: (json: JSONContent) => void
+}
+
+export function BlockEditor({
+  initialContent,
+  onEditorReady,
+  onNoteTextChange,
+  onNoteJsonChange,
+}: BlockEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null)
   const [slashMenuOpen, setSlashMenuOpen] = useState(false)
   const [slashQuery, setSlashQuery] = useState("")
@@ -94,14 +107,11 @@ export function BlockEditor() {
         onError: (error) => console.error("Upload failed:", error),
       }),
     ],
-    content: {
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-        },
-      ],
-    },
+    content:
+      initialContent ?? ({
+        type: "doc",
+        content: [{ type: "paragraph" }],
+      } satisfies JSONContent),
     onUpdate: ({ editor }) => {
       // Check for slash command
       const { selection } = editor.state
@@ -138,6 +148,10 @@ export function BlockEditor() {
           setSlashQuery(query)
         }
       }
+
+      // Emit note updates (for persistence + tutor context)
+      onNoteTextChange?.(editor.getText())
+      onNoteJsonChange?.(editor.getJSON() as JSONContent)
     },
     onSelectionUpdate: ({ editor }) => {
       updateBlockMenuPosition(editor)
@@ -184,7 +198,7 @@ export function BlockEditor() {
     const { $from } = selection
 
     // Find the block node
-    let blockPos = $from.before($from.depth)
+    const blockPos = $from.before($from.depth)
     const blockNode = $from.node($from.depth)
 
     if (blockNode.isBlock) {
@@ -226,8 +240,11 @@ export function BlockEditor() {
   useEffect(() => {
     if (editor) {
       editor.commands.focus()
+      onEditorReady?.(editor)
+      onNoteTextChange?.(editor.getText())
+      onNoteJsonChange?.(editor.getJSON() as JSONContent)
     }
-  }, [editor])
+  }, [editor, onEditorReady, onNoteJsonChange, onNoteTextChange])
 
   // Handle block hover for drag handle
   useEffect(() => {
@@ -247,7 +264,7 @@ export function BlockEditor() {
               left: coords.left - 30,
             })
           }
-        } catch (e) {
+        } catch {
           // Ignore positioning errors
         }
       }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Editor } from "@tiptap/react"
 import { useMenuNavigation } from "@/hooks/use-menu-navigation"
+import { requestTutor } from "@/lib/tutor-api"
+import "./slash-menu.scss"
 
 export interface SlashCommandItem {
   title: string
@@ -10,7 +12,100 @@ export interface SlashCommandItem {
   keywords?: string[]
 }
 
+function getCurrentBlockInfo(editor: Editor) {
+  const { $from } = editor.state.selection
+  const depth = $from.depth
+  const node = $from.node(depth)
+  const blockText = (node?.textContent ?? "").trim()
+  const blockEndPos = $from.end(depth)
+  return { blockText, blockEndPos }
+}
+
+async function runBlockTutor(args: { editor: Editor; question: string }) {
+  const { editor, question } = args
+  const { blockText, blockEndPos } = getCurrentBlockInfo(editor)
+  const noteText = editor.getText()
+
+  if (!blockText) {
+    // Nothing meaningful to ask about; avoid confusing empty requests.
+    return
+  }
+
+  // Insert a placeholder right under the current block so users get feedback.
+  const placeholder = "AI: Thinking…"
+  editor
+    .chain()
+    .focus()
+    .setTextSelection(blockEndPos)
+    .insertContent(`\n\n${placeholder}\n`)
+    .run()
+
+  try {
+    const { text } = await requestTutor({
+      mode: "chat",
+      message: `You are helping with a specific block from my notes.\n\nBlock:\n${blockText}\n\nQuestion:\n${question}`.trim(),
+      noteText,
+      history: [],
+    })
+
+    // Find and replace the placeholder in the actual document (ProseMirror positions).
+    let from: number | null = null
+    let to: number | null = null
+    editor.state.doc.descendants((node, pos) => {
+      if (from !== null) return false
+      if (!node.isText) return
+      const nodeText = node.text ?? ""
+      const idx = nodeText.lastIndexOf(placeholder)
+      if (idx === -1) return
+      from = pos + idx
+      to = from + placeholder.length
+      return false
+    })
+
+    if (from !== null && to !== null) {
+      editor.chain().focus().deleteRange({ from, to }).insertContentAt(from, `AI: ${text}`).run()
+      return
+    }
+
+    // Fallback: just insert the answer at the cursor.
+    editor.chain().focus().insertContent(`\n\nAI: ${text}\n`).run()
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Tutor request failed."
+    editor.chain().focus().insertContent(`\n\nAI error: ${msg}\n`).run()
+  }
+}
+
 const defaultCommands: SlashCommandItem[] = [
+  {
+    title: "Ask AI about this block",
+    description: "Ask a question about the current block",
+    command: (editor) => {
+      const { blockText } = getCurrentBlockInfo(editor)
+      const q = window.prompt(
+        "Ask a question about this block:",
+        blockText ? "Can you explain this in simpler terms?" : ""
+      )
+      if (!q || !q.trim()) return
+      void runBlockTutor({ editor, question: q.trim() })
+    },
+    keywords: ["ai", "ask", "tutor", "question", "help", "doubt"],
+  },
+  {
+    title: "AI: Explain this block",
+    description: "Get a clear explanation of the current block",
+    command: (editor) => {
+      void runBlockTutor({ editor, question: "Explain this clearly and step-by-step." })
+    },
+    keywords: ["ai", "explain", "tutor", "help"],
+  },
+  {
+    title: "AI: Give examples",
+    description: "Generate examples based on this block",
+    command: (editor) => {
+      void runBlockTutor({ editor, question: "Give 2–3 concrete examples based on this block." })
+    },
+    keywords: ["ai", "examples", "practice", "tutor"],
+  },
   {
     title: "Heading 1",
     description: "Big section heading",
@@ -130,14 +225,15 @@ export function SlashMenu({ editor, query, onSelect }: SlashMenuProps) {
       style={{
         position: "relative",
         zIndex: 1000,
-        backgroundColor: "white",
-        border: "1px solid #e0e0e0",
+        backgroundColor: "var(--slash-menu-bg, #ffffff)",
+        border: "1px solid var(--slash-menu-border, #e0e0e0)",
         borderRadius: "8px",
         boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
         padding: "4px",
         minWidth: "280px",
         maxHeight: "300px",
         overflowY: "auto",
+        color: "var(--slash-menu-text, #111827)",
       }}
     >
       {filteredCommands.map((command, index) => (
@@ -150,14 +246,22 @@ export function SlashMenu({ editor, query, onSelect }: SlashMenuProps) {
             padding: "8px 12px",
             cursor: "pointer",
             borderRadius: "4px",
-            backgroundColor: index === selectedIndex ? "#f0f0f0" : "transparent",
+            backgroundColor:
+              index === selectedIndex
+                ? "var(--slash-menu-hover, #f0f0f0)"
+                : "transparent",
             display: "flex",
             flexDirection: "column",
             gap: "4px",
           }}
         >
           <div style={{ fontWeight: 500, fontSize: "14px" }}>{command.title}</div>
-          <div style={{ fontSize: "12px", color: "#666" }}>
+          <div
+            style={{
+              fontSize: "12px",
+              color: "var(--slash-menu-subtext, #4b5563)",
+            }}
+          >
             {command.description}
           </div>
         </div>

@@ -19,5 +19,15 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // This project uses "barrel" index exports heavily.
+      "react-refresh/only-export-components": "off",
+
+      // The new react-hooks v7 rules are valuable, but too strict for this codebase as-is.
+      // We keep the classic Rules-of-Hooks checks, but disable ref/setState-in-effect/immutability bans.
+      "react-hooks/refs": "off",
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/immutability": "off",
+    },
   },
 ])

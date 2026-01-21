@@ -1,0 +1,16 @@
+/* Theme-aware colors for the slash command menu */
+.slash-menu {
+  --slash-menu-bg: var(--tt-card-bg-color, #ffffff);
+  --slash-menu-border: var(--tt-border-color, #e5e7eb);
+  --slash-menu-text: var(--tt-gray-light-900, #111827);
+  --slash-menu-subtext: var(--tt-gray-light-600, #4b5563);
+  --slash-menu-hover: #f0f0f0;
+}
+
+.dark .slash-menu {
+  --slash-menu-bg: var(--tt-card-bg-color, #111827);
+  --slash-menu-border: var(--tt-border-color, rgba(255, 255, 255, 0.12));
+  --slash-menu-text: var(--tt-gray-dark-900, #f5f5f5);
+  --slash-menu-subtext: var(--tt-gray-dark-700, #d1d5db);
+  --slash-menu-hover: rgba(255, 255, 255, 0.06);
+}
