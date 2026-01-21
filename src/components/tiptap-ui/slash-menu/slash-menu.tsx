@@ -75,6 +75,37 @@ async function runBlockTutor(args: { editor: Editor; question: string }) {
   }
 }
 
+async function runBlockTutorWithChoice(args: { editor: Editor; question: string }) {
+  const { editor, question } = args
+  const { blockText } = getCurrentBlockInfo(editor)
+  const noteText = editor.getText()
+
+  if (!question.trim()) return
+
+  try {
+    const { text } = await requestTutor({
+      mode: "chat",
+      message: `You are helping with a specific block from my notes.\n\nBlock:\n${blockText}\n\nQuestion:\n${question}`.trim(),
+      noteText,
+      history: [],
+    })
+
+    const preview = `AI: ${text}`
+    const shouldInsert = window.confirm(
+      `AI generated this response:\n\n${text}\n\nDo you want to insert it into your notes?`
+    )
+
+    if (shouldInsert) {
+      editor.chain().focus().insertContent(`\n\n${preview}\n`).run()
+    } else {
+      window.alert(`AI response (not inserted):\n\n${text}`)
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Tutor request failed."
+    window.alert(`AI error: ${msg}`)
+  }
+}
+
 const defaultCommands: SlashCommandItem[] = [
   {
     title: "Ask AI about this block",
@@ -89,6 +120,20 @@ const defaultCommands: SlashCommandItem[] = [
       void runBlockTutor({ editor, question: q.trim() })
     },
     keywords: ["ai", "ask", "tutor", "question", "help", "doubt"],
+  },
+  {
+    title: "AI pop-up (insert optional)",
+    description: "Ask AI in a pop-up and choose to insert or not",
+    command: (editor) => {
+      const { blockText } = getCurrentBlockInfo(editor)
+      const q = window.prompt(
+        "Ask AI. You can choose whether to insert the answer:",
+        blockText ? "Give me a brief rewrite of this block." : ""
+      )
+      if (!q || !q.trim()) return
+      void runBlockTutorWithChoice({ editor, question: q.trim() })
+    },
+    keywords: ["ai", "popup", "insert", "choose", "tutor", "modal"],
   },
   {
     title: "AI: Explain this block",

@@ -66,7 +66,7 @@ export function TutorPanel({ editor, noteText }: Props) {
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant")?.content
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, height: "100%" }}>
+    <div className="tutorPanelRoot">
       <Card style={{ padding: 12 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button
@@ -124,20 +124,23 @@ export function TutorPanel({ editor, noteText }: Props) {
             </div>
           ) : (
             messages.map((m, idx) => (
-              <div key={idx} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start" }}>
-                <div
-                  style={{
-                    maxWidth: "92%",
-                    whiteSpace: "pre-wrap",
-                    fontSize: 13,
-                    lineHeight: 1.45,
-                    padding: "10px 12px",
-                    borderRadius: 12,
-                    background: m.role === "user" ? "rgba(99,102,241,0.16)" : "rgba(255,255,255,0.06)",
-                    border: "1px solid rgba(255,255,255,0.08)",
-                  }}
-                >
-                  {m.content}
+              <div key={idx} className={`tutorMsgRow ${m.role === "user" ? "isUser" : "isAssistant"}`}>
+                <div className={`tutorMsgBubble ${m.role === "user" ? "isUser" : "isAssistant"}`}>
+                  <div className="tutorMsgText">{m.content}</div>
+                  {m.role === "assistant" && (
+                    <div className="tutorMsgActions">
+                      <button
+                        className="tutorMsgActionBtn"
+                        type="button"
+                        onClick={() => insertIntoNote(m.content)}
+                        disabled={!editor}
+                        aria-label={editor ? "Add this answer to notes" : "Editor not ready"}
+                        title={editor ? "Add this answer to notes" : "Editor not ready"}
+                      >
+                        Add to notes
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))
