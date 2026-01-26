@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Editor } from "@tiptap/react"
 import { useMenuNavigation } from "@/hooks/use-menu-navigation"
-import { requestTutor } from "@/lib/tutor-api"
 import "./slash-menu.scss"
 
 export interface SlashCommandItem {
@@ -10,6 +9,14 @@ export interface SlashCommandItem {
   icon?: React.ReactNode
   command: (editor: Editor) => void
   keywords?: string[]
+}
+
+export type OpenAiFromSlashArgs = {
+  editor: Editor
+  blockText: string
+  blockEndPos: number
+  initialQuestion?: string
+  autoRun?: boolean
 }
 
 function getCurrentBlockInfo(editor: Editor) {
@@ -21,136 +28,68 @@ function getCurrentBlockInfo(editor: Editor) {
   return { blockText, blockEndPos }
 }
 
-async function runBlockTutor(args: { editor: Editor; question: string }) {
-  const { editor, question } = args
-  const { blockText, blockEndPos } = getCurrentBlockInfo(editor)
-  const noteText = editor.getText()
-
-  if (!blockText) {
-    // Nothing meaningful to ask about; avoid confusing empty requests.
-    return
-  }
-
-  // Insert a placeholder right under the current block so users get feedback.
-  const placeholder = "AI: Thinking…"
-  editor
-    .chain()
-    .focus()
-    .setTextSelection(blockEndPos)
-    .insertContent(`\n\n${placeholder}\n`)
-    .run()
-
-  try {
-    const { text } = await requestTutor({
-      mode: "chat",
-      message: `You are helping with a specific block from my notes.\n\nBlock:\n${blockText}\n\nQuestion:\n${question}`.trim(),
-      noteText,
-      history: [],
-    })
-
-    // Find and replace the placeholder in the actual document (ProseMirror positions).
-    let from: number | null = null
-    let to: number | null = null
-    editor.state.doc.descendants((node, pos) => {
-      if (from !== null) return false
-      if (!node.isText) return
-      const nodeText = node.text ?? ""
-      const idx = nodeText.lastIndexOf(placeholder)
-      if (idx === -1) return
-      from = pos + idx
-      to = from + placeholder.length
-      return false
-    })
-
-    if (from !== null && to !== null) {
-      editor.chain().focus().deleteRange({ from, to }).insertContentAt(from, `AI: ${text}`).run()
-      return
-    }
-
-    // Fallback: just insert the answer at the cursor.
-    editor.chain().focus().insertContent(`\n\nAI: ${text}\n`).run()
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "Tutor request failed."
-    editor.chain().focus().insertContent(`\n\nAI error: ${msg}\n`).run()
-  }
-}
-
-async function runBlockTutorWithChoice(args: { editor: Editor; question: string }) {
-  const { editor, question } = args
-  const { blockText } = getCurrentBlockInfo(editor)
-  const noteText = editor.getText()
-
-  if (!question.trim()) return
-
-  try {
-    const { text } = await requestTutor({
-      mode: "chat",
-      message: `You are helping with a specific block from my notes.\n\nBlock:\n${blockText}\n\nQuestion:\n${question}`.trim(),
-      noteText,
-      history: [],
-    })
-
-    const preview = `AI: ${text}`
-    const shouldInsert = window.confirm(
-      `AI generated this response:\n\n${text}\n\nDo you want to insert it into your notes?`
-    )
-
-    if (shouldInsert) {
-      editor.chain().focus().insertContent(`\n\n${preview}\n`).run()
-    } else {
-      window.alert(`AI response (not inserted):\n\n${text}`)
-    }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "Tutor request failed."
-    window.alert(`AI error: ${msg}`)
-  }
-}
-
-const defaultCommands: SlashCommandItem[] = [
-  {
-    title: "Ask AI about this block",
-    description: "Ask a question about the current block",
-    command: (editor) => {
-      const { blockText } = getCurrentBlockInfo(editor)
-      const q = window.prompt(
-        "Ask a question about this block:",
-        blockText ? "Can you explain this in simpler terms?" : ""
-      )
-      if (!q || !q.trim()) return
-      void runBlockTutor({ editor, question: q.trim() })
+function buildCommands(args: { openAi: (args: OpenAiFromSlashArgs) => void }): SlashCommandItem[] {
+  return [
+    {
+      title: "Ask AI about this block",
+      description: "Open a separate AI window for this block",
+      command: (editor) => {
+        const { blockText, blockEndPos } = getCurrentBlockInfo(editor)
+        args.openAi({
+          editor,
+          blockText,
+          blockEndPos,
+          initialQuestion: blockText ? "Can you explain this in simpler terms?" : "",
+          autoRun: false,
+        })
+      },
+      keywords: ["ai", "ask", "tutor", "question", "help", "doubt"],
     },
-    keywords: ["ai", "ask", "tutor", "question", "help", "doubt"],
-  },
-  {
-    title: "AI pop-up (insert optional)",
-    description: "Ask AI in a pop-up and choose to insert or not",
-    command: (editor) => {
-      const { blockText } = getCurrentBlockInfo(editor)
-      const q = window.prompt(
-        "Ask AI. You can choose whether to insert the answer:",
-        blockText ? "Give me a brief rewrite of this block." : ""
-      )
-      if (!q || !q.trim()) return
-      void runBlockTutorWithChoice({ editor, question: q.trim() })
+    {
+      title: "AI pop-up (insert optional)",
+      description: "Ask AI in a separate window and optionally insert",
+      command: (editor) => {
+        const { blockText, blockEndPos } = getCurrentBlockInfo(editor)
+        args.openAi({
+          editor,
+          blockText,
+          blockEndPos,
+          initialQuestion: blockText ? "Give me a brief rewrite of this block." : "",
+          autoRun: false,
+        })
+      },
+      keywords: ["ai", "popup", "insert", "choose", "tutor", "window"],
     },
-    keywords: ["ai", "popup", "insert", "choose", "tutor", "modal"],
-  },
-  {
-    title: "AI: Explain this block",
-    description: "Get a clear explanation of the current block",
-    command: (editor) => {
-      void runBlockTutor({ editor, question: "Explain this clearly and step-by-step." })
+    {
+      title: "AI: Explain this block",
+      description: "Generate a clear explanation in the AI window",
+      command: (editor) => {
+        const { blockText, blockEndPos } = getCurrentBlockInfo(editor)
+        args.openAi({
+          editor,
+          blockText,
+          blockEndPos,
+          initialQuestion: "Explain this clearly and step-by-step.",
+          autoRun: true,
+        })
+      },
+      keywords: ["ai", "explain", "tutor", "help"],
     },
-    keywords: ["ai", "explain", "tutor", "help"],
-  },
-  {
-    title: "AI: Give examples",
-    description: "Generate examples based on this block",
-    command: (editor) => {
-      void runBlockTutor({ editor, question: "Give 2–3 concrete examples based on this block." })
+    {
+      title: "AI: Give examples",
+      description: "Generate examples in the AI window",
+      command: (editor) => {
+        const { blockText, blockEndPos } = getCurrentBlockInfo(editor)
+        args.openAi({
+          editor,
+          blockText,
+          blockEndPos,
+          initialQuestion: "Give 2–3 concrete examples based on this block.",
+          autoRun: true,
+        })
+      },
+      keywords: ["ai", "examples", "practice", "tutor"],
     },
-    keywords: ["ai", "examples", "practice", "tutor"],
-  },
   {
     title: "Heading 1",
     description: "Big section heading",
@@ -223,26 +162,29 @@ const defaultCommands: SlashCommandItem[] = [
     },
     keywords: ["hr", "divider", "line"],
   },
-]
+  ]
+}
 
 interface SlashMenuProps {
   editor: Editor | null
   query: string
   onSelect: (command: SlashCommandItem) => void
+  onOpenAi: (args: OpenAiFromSlashArgs) => void
 }
 
-export function SlashMenu({ editor, query, onSelect }: SlashMenuProps) {
-  const [filteredCommands, setFilteredCommands] = useState(defaultCommands)
+export function SlashMenu({ editor, query, onSelect, onOpenAi }: SlashMenuProps) {
+  const allCommands = useMemo(() => buildCommands({ openAi: onOpenAi }), [onOpenAi])
+  const [filteredCommands, setFilteredCommands] = useState(allCommands)
   const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!query) {
-      setFilteredCommands(defaultCommands)
+      setFilteredCommands(allCommands)
       return
     }
 
     const lowerQuery = query.toLowerCase()
-    const filtered = defaultCommands.filter((cmd) => {
+    const filtered = allCommands.filter((cmd) => {
       const titleMatch = cmd.title.toLowerCase().includes(lowerQuery)
       const descMatch = cmd.description.toLowerCase().includes(lowerQuery)
       const keywordMatch = cmd.keywords?.some((kw) =>
@@ -251,8 +193,8 @@ export function SlashMenu({ editor, query, onSelect }: SlashMenuProps) {
       return titleMatch || descMatch || keywordMatch
     })
 
-    setFilteredCommands(filtered.length > 0 ? filtered : defaultCommands)
-  }, [query])
+    setFilteredCommands(filtered.length > 0 ? filtered : allCommands)
+  }, [query, allCommands])
 
   const { selectedIndex, setSelectedIndex } = useMenuNavigation({
     items: filteredCommands,

@@ -20,9 +20,14 @@ import { HorizontalRule } from "@/components/tiptap-node/horizontal-rule-node/ho
 import { SlashCommand } from "@/components/tiptap-extension/slash-command-extension"
 
 // --- UI Components ---
-import { SlashMenu, type SlashCommandItem } from "@/components/tiptap-ui/slash-menu/slash-menu"
+import {
+  SlashMenu,
+  type OpenAiFromSlashArgs,
+  type SlashCommandItem,
+} from "@/components/tiptap-ui/slash-menu/slash-menu"
 import { BlockMenu } from "@/components/tiptap-ui/block-menu/block-menu"
 import { DragHandle } from "@/components/tiptap-ui/drag-handle/drag-handle"
+import { AiTutorWindow } from "@/components/ai-tutor-window/ai-tutor-window"
 
 // --- Styles ---
 import "@/components/tiptap-node/blockquote-node/blockquote-node.scss"
@@ -57,6 +62,11 @@ export function BlockEditor({
   const [blockMenuOpen, setBlockMenuOpen] = useState(false)
   const [blockMenuPosition, setBlockMenuPosition] = useState<{ top: number; left: number } | null>(null)
   const [dragHandlePosition, setDragHandlePosition] = useState<{ top: number; left: number } | null>(null)
+  const [aiWindowOpen, setAiWindowOpen] = useState(false)
+  const [aiBlockText, setAiBlockText] = useState("")
+  const [aiBlockEndPos, setAiBlockEndPos] = useState(0)
+  const [aiInitialQuestion, setAiInitialQuestion] = useState<string | undefined>(undefined)
+  const [aiAutoRun, setAiAutoRun] = useState(false)
 
   const editor = useEditor({
     immediatelyRender: true,
@@ -236,6 +246,14 @@ export function BlockEditor({
     setSlashMenuOpen(false)
   }
 
+  const handleOpenAiFromSlash = (args: OpenAiFromSlashArgs) => {
+    setAiBlockText(args.blockText)
+    setAiBlockEndPos(args.blockEndPos)
+    setAiInitialQuestion(args.initialQuestion)
+    setAiAutoRun(Boolean(args.autoRun))
+    setAiWindowOpen(true)
+  }
+
   // Focus editor when it's ready
   useEffect(() => {
     if (editor) {
@@ -305,6 +323,7 @@ export function BlockEditor({
               editor={editor}
               query={slashQuery}
               onSelect={handleSlashCommand}
+              onOpenAi={handleOpenAiFromSlash}
             />
           </div>
         )}
@@ -327,6 +346,16 @@ export function BlockEditor({
             }}
           />
         )}
+
+        <AiTutorWindow
+          open={aiWindowOpen}
+          editor={editor}
+          blockText={aiBlockText}
+          blockEndPos={aiBlockEndPos}
+          initialQuestion={aiInitialQuestion}
+          autoRun={aiAutoRun}
+          onClose={() => setAiWindowOpen(false)}
+        />
       </EditorContext.Provider>
     </div>
   )

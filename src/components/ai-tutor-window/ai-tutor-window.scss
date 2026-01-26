@@ -1,0 +1,187 @@
+.ai-tutor-window {
+  --aiw-bg: rgba(255, 255, 255, 0.78);
+  --aiw-border: rgba(17, 24, 39, 0.10);
+  --aiw-text: #0f172a;
+  --aiw-subtext: rgba(15, 23, 42, 0.72);
+  --aiw-ambient: rgba(99, 102, 241, 0.14);
+  --aiw-ambient-2: rgba(16, 185, 129, 0.10);
+  --aiw-shadow: 0 20px 55px rgba(0, 0, 0, 0.22);
+}
+
+.dark .ai-tutor-window {
+  --aiw-bg: rgba(17, 24, 39, 0.72);
+  --aiw-border: rgba(255, 255, 255, 0.14);
+  --aiw-text: rgba(248, 250, 252, 0.96);
+  --aiw-subtext: rgba(248, 250, 252, 0.72);
+  --aiw-ambient: rgba(99, 102, 241, 0.18);
+  --aiw-ambient-2: rgba(16, 185, 129, 0.12);
+  --aiw-shadow: 0 24px 75px rgba(0, 0, 0, 0.55);
+}
+
+.ai-tutor-window {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(70vh, 820px);
+  height: fit-content;
+  z-index: 2000;
+
+  color: var(--aiw-text);
+  border: 1px solid var(--aiw-border);
+  border-radius: 16px;
+  box-shadow: var(--aiw-shadow);
+  background:
+    radial-gradient(1100px 520px at 10% 0%, var(--aiw-ambient), transparent 60%),
+    radial-gradient(900px 420px at 100% 100%, var(--aiw-ambient-2), transparent 55%),
+    var(--aiw-bg);
+
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ai-tutor-window__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ai-tutor-window__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ai-tutor-window__title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.ai-tutor-window__title p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--aiw-subtext);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-tutor-window__close {
+  appearance: none;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: inherit;
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ai-tutor-window__body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+}
+
+.ai-tutor-window__prompt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.ai-tutor-window__textarea {
+  width: 100%;
+  min-height: 40px;
+  max-height: 160px;
+  resize: none;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  padding: 10px 12px;
+  line-height: 1.35;
+  font-size: 13px;
+  outline: none;
+}
+
+.ai-tutor-window__textarea:focus {
+  border-color: rgba(99, 102, 241, 0.55);
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.14);
+}
+
+.ai-tutor-window__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ai-tutor-window__button {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.10);
+  color: inherit;
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-tutor-window__button[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-tutor-window__button--primary {
+  border-color: rgba(99, 102, 241, 0.40);
+  background: rgba(99, 102, 241, 0.22);
+}
+
+.ai-tutor-window__output {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ai-tutor-window__error {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(239, 68, 68, 0.22);
+  background: rgba(239, 68, 68, 0.10);
+}
+
+.ai-tutor-window__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ai-tutor-window__muted {
+  font-size: 12px;
+  color: var(--aiw-subtext);
+  line-height: 1.35;
+}
+

@@ -10,11 +10,18 @@ export async function requestTutor(args: {
   message: string
   noteText: string
   history: TutorMessage[]
+  signal?: AbortSignal
 }): Promise<{ text: string }> {
   const res = await fetch("/api/tutor", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(args),
+    body: JSON.stringify({
+      mode: args.mode,
+      message: args.message,
+      noteText: args.noteText,
+      history: args.history,
+    }),
+    signal: args.signal,
   })
 
   const data = (await res.json().catch(() => null)) as unknown
