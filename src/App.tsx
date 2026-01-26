@@ -1,18 +1,27 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import type { JSONContent } from "@tiptap/core"
 import type { Editor as TiptapEditor } from "@tiptap/react"
 import throttle from "lodash.throttle"
 
 import "./App.css"
 import Editor from "./components/Editor"
-import { TutorPanel } from "./components/TutorPanel"
 
 const NOTE_STORAGE_KEY = "ai-tutor.note.json.v1"
 
 function App() {
-  const [editor, setEditor] = useState<TiptapEditor | null>(null)
-  const [noteText, setNoteText] = useState("")
-  const [tutorOpen, setTutorOpen] = useState(false)
+  const [_editor, setEditor] = useState<TiptapEditor | null>(null)
+  const [_noteText, setNoteText] = useState("")
+  const openAiWindowRef = useRef<(() => void) | null>(null)
+  
+  const handleOpenAiWindowReady = (fn: () => void) => {
+    openAiWindowRef.current = fn
+  }
+  
+  const openAiWindow = () => {
+    if (openAiWindowRef.current) {
+      openAiWindowRef.current()
+    }
+  }
 
   const initialContent = useMemo<JSONContent | undefined>(() => {
     try {
@@ -40,58 +49,6 @@ function App() {
 
   return (
     <div className="appShell">
-      <aside className="sidebar" aria-label="Navigation">
-        <div className="sidebarTop">
-          <div className="brand">
-            <div className="brandMark" aria-hidden="true" />
-            <div className="brandText">
-              <div className="brandName">Feynman</div>
-              <div className="brandTag">AI Tutor</div>
-            </div>
-          </div>
-          <button className="sidebarNewBtn" type="button">
-            New
-          </button>
-        </div>
-
-        <nav className="sidebarNav" aria-label="Primary">
-          <button className="sidebarNavItem isActive" type="button">
-            Home
-          </button>
-          <button className="sidebarNavItem" type="button">
-            Communities
-          </button>
-          <button className="sidebarNavItem" type="button">
-            Video Library
-          </button>
-          <button className="sidebarNavItem" type="button">
-            Inbox
-          </button>
-        </nav>
-
-        <div className="sidebarSection">
-          <div className="sidebarSectionTitle">Your journals</div>
-          <button className="sidebarJournal" type="button">
-            My First Journal
-          </button>
-        </div>
-
-        <div className="sidebarBottom">
-          <button className="sidebarUpgrade" type="button">
-            Upgrade
-          </button>
-          <div className="sidebarUser" aria-label="User">
-            <div className="avatar" aria-hidden="true">
-              a
-            </div>
-            <div className="sidebarUserMeta">
-              <div className="sidebarUserName">arjun</div>
-              <div className="sidebarUserPlan">Free</div>
-            </div>
-          </div>
-        </div>
-      </aside>
-
       <main className="content">
         <header className="topbar" aria-label="Top bar">
           <div className="docTitle">
@@ -108,9 +65,9 @@ function App() {
                 className="searchInput"
                 placeholder="Ask to explain a concept"
                 aria-label="Ask to explain a concept"
-                onFocus={() => setTutorOpen(true)}
+                onFocus={openAiWindow}
               />
-              <button className="sendBtn" type="button" aria-label="Open AI window" onClick={() => setTutorOpen(true)}>
+              <button className="sendBtn" type="button" aria-label="Open AI window" onClick={openAiWindow}>
                 ↑
               </button>
             </div>
@@ -125,7 +82,7 @@ function App() {
             <div className="editorChrome">
               <div className="editorHint">Start writing or type “/” to see commands…</div>
               <div className="editorQuickActions" aria-label="Quick actions">
-                <button className="chip" type="button" onClick={() => setTutorOpen(true)}>
+                <button className="chip" type="button" onClick={openAiWindow}>
                   Ask tutor
                 </button>
                 <button className="chip" type="button">
@@ -145,42 +102,16 @@ function App() {
                 onEditorReady={setEditor}
                 onNoteTextChange={setNoteText}
                 onNoteJsonChange={persist}
+                onOpenAiWindowReady={handleOpenAiWindowReady}
               />
             </div>
           </div>
         </section>
       </main>
 
-      <button className="tutorFab" type="button" onClick={() => setTutorOpen(true)} aria-label="Open AI tutor">
+      <button className="tutorFab" type="button" onClick={openAiWindow} aria-label="Open AI tutor">
         AI
       </button>
-
-      {tutorOpen && (
-        <div
-          className="tutorWindowBackdrop"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setTutorOpen(false)
-          }}
-        >
-          <section className="tutorWindow" aria-label="AI tutor window">
-            <header className="tutorWindowHeader">
-              <div className="tutorWindowTitle">
-                <div className="tutorDot" aria-hidden="true" />
-                Tutor
-              </div>
-              <div className="tutorWindowHeaderActions">
-                <button className="tutorHeaderBtn" type="button" onClick={() => setTutorOpen(false)} aria-label="Close">
-                  ✕
-                </button>
-              </div>
-            </header>
-            <div className="tutorWindowBody">
-              <TutorPanel editor={editor} noteText={noteText} />
-            </div>
-          </section>
-        </div>
-      )}
     </div>
   )
 }

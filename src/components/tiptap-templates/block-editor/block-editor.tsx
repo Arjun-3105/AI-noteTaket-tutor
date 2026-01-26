@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { EditorContent, EditorContext, useEditor } from "@tiptap/react"
 import type { Editor } from "@tiptap/react"
 import type { JSONContent } from "@tiptap/core"
@@ -47,6 +47,7 @@ export type BlockEditorProps = {
   onEditorReady?: (editor: Editor) => void
   onNoteTextChange?: (text: string) => void
   onNoteJsonChange?: (json: JSONContent) => void
+  onOpenAiWindowReady?: (openAiWindow: () => void) => void
 }
 
 export function BlockEditor({
@@ -54,6 +55,7 @@ export function BlockEditor({
   onEditorReady,
   onNoteTextChange,
   onNoteJsonChange,
+  onOpenAiWindowReady,
 }: BlockEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null)
   const [slashMenuOpen, setSlashMenuOpen] = useState(false)
@@ -254,6 +256,37 @@ export function BlockEditor({
     setAiWindowOpen(true)
   }
 
+  const openAiWindow = useCallback(() => {
+    if (!editor) {
+      // Editor not ready yet, but still open the window with empty state
+      setAiBlockText("")
+      setAiBlockEndPos(0)
+      setAiInitialQuestion("")
+      setAiAutoRun(false)
+      setAiWindowOpen(true)
+      return
+    }
+    try {
+      const { $from } = editor.state.selection
+      const depth = $from.depth
+      const node = $from.node(depth)
+      const blockText = (node?.textContent ?? "").trim()
+      const blockEndPos = $from.end(depth)
+      setAiBlockText(blockText)
+      setAiBlockEndPos(blockEndPos)
+      setAiInitialQuestion("")
+      setAiAutoRun(false)
+      setAiWindowOpen(true)
+    } catch (e) {
+      // Fallback if selection is invalid
+      setAiBlockText("")
+      setAiBlockEndPos(0)
+      setAiInitialQuestion("")
+      setAiAutoRun(false)
+      setAiWindowOpen(true)
+    }
+  }, [editor])
+
   // Focus editor when it's ready
   useEffect(() => {
     if (editor) {
@@ -263,6 +296,13 @@ export function BlockEditor({
       onNoteJsonChange?.(editor.getJSON() as JSONContent)
     }
   }, [editor, onEditorReady, onNoteJsonChange, onNoteTextChange])
+
+  // Expose openAiWindow function to parent whenever editor or function changes
+  useEffect(() => {
+    if (editor && onOpenAiWindowReady) {
+      onOpenAiWindowReady(openAiWindow)
+    }
+  }, [editor, openAiWindow, onOpenAiWindowReady])
 
   // Handle block hover for drag handle
   useEffect(() => {
